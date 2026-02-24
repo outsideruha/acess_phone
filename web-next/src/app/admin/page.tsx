@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 type ApplicationItem = {
   id: number | string;
   student_id: string;
+  student_name?: string | null;
   application_type: string;
   reason: string;
   status: "pending" | "approved" | "rejected" | string;
@@ -1165,6 +1166,7 @@ export default function AdminPage() {
                   <tr>
                     <th className="px-5 py-3 whitespace-nowrap">ID</th>
                     <th className="px-5 py-3 whitespace-nowrap">학생 아이디</th>
+                    <th className="px-5 py-3 whitespace-nowrap">학생 성명</th>
                     <th className="px-5 py-3 whitespace-nowrap">신청 종류</th>
                     <th className="px-5 py-3 whitespace-nowrap">상태</th>
                     <th className="px-5 py-3 whitespace-nowrap">처리</th>
@@ -1176,9 +1178,9 @@ export default function AdminPage() {
                 </thead>
                 <tbody>
                   {isLoading ? (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-text-muted">로딩 중...</td></tr>
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-text-muted">로딩 중...</td></tr>
                   ) : items.length === 0 ? (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-text-muted">신청서가 없습니다.</td></tr>
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-text-muted">신청서가 없습니다.</td></tr>
                   ) : (
                     items.map((item) => {
                       const rowId = String(item.id);
@@ -1187,6 +1189,7 @@ export default function AdminPage() {
                         <tr key={rowId} className="border-t border-border-default">
                           <td className="px-5 py-3 text-text-strong whitespace-nowrap">{item.id}</td>
                           <td className="px-5 py-3 whitespace-nowrap">{item.student_id}</td>
+                          <td className="px-5 py-3 whitespace-nowrap">{item.student_name ?? "-"}</td>
                           <td className="px-5 py-3 whitespace-nowrap">{item.application_type}</td>
                           <td className="px-5 py-3 whitespace-nowrap">{statusLabel(item.status)}</td>
                           <td className="px-5 py-3 whitespace-nowrap">

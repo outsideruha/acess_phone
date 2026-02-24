@@ -2,6 +2,25 @@ import { isAdminUser } from "@/lib/auth/roles";
 import { createSupabaseAnonServerClient, createSupabaseServiceRoleServerClient, getBearerToken } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
+type ApplicationRow = {
+  id: number | string;
+  student_id: string;
+  application_type: string;
+  reason: string;
+  extra_info?: string | null;
+  status: string;
+  approval_number?: string | null;
+  submitted_at?: string | null;
+  approved_at?: string | null;
+  approved_by?: string | null;
+  rejection_reason?: string | null;
+};
+
+type StudentRow = {
+  student_id: string;
+  name: string | null;
+};
+
 export async function GET(request: Request) {
   const token = getBearerToken(request);
   if (!token) {
@@ -28,9 +47,7 @@ export async function GET(request: Request) {
 
   let query = serviceClient
     .from("applications")
-    .select(
-      "id, student_id, application_type, reason, extra_info, status, approval_number, submitted_at, approved_at, approved_by, rejection_reason",
-    )
+    .select("id, student_id, application_type, reason, extra_info, status, approval_number, submitted_at, approved_at, approved_by, rejection_reason")
     .order("submitted_at", { ascending: false })
     .limit(200);
 
@@ -43,6 +60,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: `신청서 조회 실패: ${error.message}` }, { status: 500 });
   }
 
-  return NextResponse.json({ items: data ?? [] });
-}
+  const items = (data ?? []) as ApplicationRow[];
+  const studentIds = Array.from(new Set(items.map((item) => item.student_id).filter(Boolean)));
 
+  let nameByStudentId = new Map<string, string>();
+  if (studentIds.length > 0) {
+    const { data: students, error: studentsError } = await serviceClient
+      .from("students")
+      .select("student_id, name")
+      .in("student_id", studentIds);
+
+    if (studentsError) {
+      return NextResponse.json({ error: `학생 정보 조회 실패: ${studentsError.message}` }, { status: 500 });
+    }
+
+    nameByStudentId = new Map(
+      ((students ?? []) as StudentRow[])
+        .filter((student) => Boolean(student.student_id))
+        .map((student) => [student.student_id, student.name ?? ""]),
+    );
+  }
+
+  const mergedItems = items.map((item) => ({
+    ...item,
+    student_name: nameByStudentId.get(item.student_id) ?? null,
+  }));
+
+  return NextResponse.json({ items: mergedItems });
+}
