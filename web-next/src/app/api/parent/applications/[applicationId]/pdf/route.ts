@@ -1,4 +1,4 @@
-﻿import { getSettingsMap } from "@/lib/admin/settings";
+import { getSettingsMap } from "@/lib/admin/settings";
 import { validateStudentRequest } from "@/lib/auth/request-auth";
 import { formatGateSchedule } from "@/lib/gate/schedule";
 import fontkit from "@pdf-lib/fontkit";
@@ -125,6 +125,44 @@ async function resolveKoreanFontPath() {
     if (await fileExists(candidate)) return candidate;
   }
   return null;
+}
+
+async function loadKoreanFont(
+  pdf: PDFDocument,
+  baseUrl: string,
+): Promise<{ font: PDFFont; useSafeAnsi: boolean }> {
+  const fontFileNames = [
+    "NotoSansCJKkr-Regular.otf",
+    "NotoSansKR-Variable.ttf",
+    "NotoSansKR-Regular.ttf",
+  ];
+
+  // URL fetch 방식 (Vercel 서버리스 환경에서 public/ 접근)
+  for (const fileName of fontFileNames) {
+    try {
+      const res = await fetch(`${baseUrl}/fonts/${fileName}`);
+      if (!res.ok) continue;
+      const fontBytes = await res.arrayBuffer();
+      pdf.registerFontkit(fontkit);
+      const font = await pdf.embedFont(fontBytes, { subset: true });
+      return { font, useSafeAnsi: false };
+    } catch {
+      // next candidate
+    }
+  }
+
+  // 파일시스템 방식 (로컬 개발 환경 fallback)
+  const fontPath = await resolveKoreanFontPath();
+  if (fontPath) {
+    const fontBytes = await readFile(fontPath);
+    pdf.registerFontkit(fontkit);
+    const font = await pdf.embedFont(fontBytes, { subset: true });
+    return { font, useSafeAnsi: false };
+  }
+
+  // 최후 수단: Helvetica (한글 불가)
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  return { font, useSafeAnsi: true };
 }
 
 function toSafeWinAnsiText(value: unknown) {
@@ -312,18 +350,9 @@ export async function GET(request: Request, { params }: Params) {
   const page = pdf.getPages()[0];
   const form = pdf.getForm();
 
-  const fontPath = await resolveKoreanFontPath();
-  let font: PDFFont;
-  let useSafeAnsi = false;
-
-  if (fontPath) {
-    const fontBytes = await readFile(fontPath);
-    pdf.registerFontkit(fontkit);
-    font = await pdf.embedFont(fontBytes, { subset: true });
-  } else {
-    font = await pdf.embedFont(StandardFonts.Helvetica);
-    useSafeAnsi = true;
-  }
+  const requestUrl = new URL(request.url);
+  const baseUrl = requestUrl.origin;
+  const { font, useSafeAnsi } = await loadKoreanFont(pdf, baseUrl);
 
   const stampDate = parseDate(app.approved_at) ?? parseDate(app.submitted_at) ?? new Date();
   const normalizedName = normalizeStudentName(String(student?.name ?? ""));

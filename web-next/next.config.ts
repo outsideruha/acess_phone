@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingIncludes: {
+    "/api/parent/applications/[applicationId]/pdf": ["./public/fonts/**"],
+  },
 };
 
 export default nextConfig;
