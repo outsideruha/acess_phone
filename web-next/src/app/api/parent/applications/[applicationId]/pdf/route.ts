@@ -131,21 +131,30 @@ async function loadKoreanFont(
   pdf: PDFDocument,
   baseUrl: string,
 ): Promise<{ font: PDFFont; useSafeAnsi: boolean }> {
+  // 정적 TTF를 우선 시도 (가변/OTF CJK는 fontkit 서브셋 호환성 문제)
   const fontFileNames = [
+    "malgun.ttf",
     "NotoSansCJKkr-Regular.otf",
     "NotoSansKR-Variable.ttf",
     "NotoSansKR-Regular.ttf",
   ];
 
-  // URL fetch 방식 (Vercel 서버리스 환경에서 public/ 접근)
+  pdf.registerFontkit(fontkit);
+
+  // URL fetch 방식 (Vercel 서버리스 환경에서 public/ CDN 접근)
   for (const fileName of fontFileNames) {
     try {
       const res = await fetch(`${baseUrl}/fonts/${fileName}`);
       if (!res.ok) continue;
       const fontBytes = await res.arrayBuffer();
-      pdf.registerFontkit(fontkit);
-      const font = await pdf.embedFont(fontBytes, { subset: true });
-      return { font, useSafeAnsi: false };
+      // subset: true 시도 후 실패 시 subset: false 로 재시도
+      try {
+        const font = await pdf.embedFont(fontBytes, { subset: true });
+        return { font, useSafeAnsi: false };
+      } catch {
+        const font = await pdf.embedFont(fontBytes, { subset: false });
+        return { font, useSafeAnsi: false };
+      }
     } catch {
       // next candidate
     }
@@ -155,9 +164,13 @@ async function loadKoreanFont(
   const fontPath = await resolveKoreanFontPath();
   if (fontPath) {
     const fontBytes = await readFile(fontPath);
-    pdf.registerFontkit(fontkit);
-    const font = await pdf.embedFont(fontBytes, { subset: true });
-    return { font, useSafeAnsi: false };
+    try {
+      const font = await pdf.embedFont(fontBytes, { subset: true });
+      return { font, useSafeAnsi: false };
+    } catch {
+      const font = await pdf.embedFont(fontBytes, { subset: false });
+      return { font, useSafeAnsi: false };
+    }
   }
 
   // 최후 수단: Helvetica (한글 불가)
