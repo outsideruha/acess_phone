@@ -7,7 +7,6 @@ type PolicyMode = "manual" | "immediate" | "delayed";
 type PatchBody = {
   policy_key?: "phone" | "tablet" | "pass";
   mode?: PolicyMode;
-  delay_minutes?: number;
 };
 
 async function validateAdmin(request: Request) {
@@ -67,10 +66,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "mode는 manual/immediate/delayed 중 하나여야 합니다." }, { status: 400 });
   }
 
-  const delayMinutes = Number(body.delay_minutes ?? 10);
-  if (!Number.isFinite(delayMinutes) || delayMinutes < 0 || delayMinutes > 1440) {
-    return NextResponse.json({ error: "delay_minutes는 0~1440 범위여야 합니다." }, { status: 400 });
-  }
+  // Free-plan cron runs daily, so delayed mode is fixed to one day.
+  const delayMinutes = 1440;
 
   const { data, error } = await auth.serviceClient
     .from("approval_policies")
@@ -78,7 +75,7 @@ export async function PATCH(request: Request) {
       {
         policy_key: body.policy_key,
         mode: body.mode,
-        delay_minutes: Math.floor(delayMinutes),
+        delay_minutes: delayMinutes,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "policy_key" },
@@ -92,4 +89,3 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({ item: data });
 }
-

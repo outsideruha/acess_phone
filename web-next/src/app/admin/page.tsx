@@ -168,9 +168,9 @@ export default function AdminPage() {
   const [newStudent, setNewStudent] = useState({ student_id: "", name: "", grade: 1, class_num: 1 });
 
   const [policies, setPolicies] = useState<Record<PolicyKey, PolicyItem>>({
-    phone: { policy_key: "phone", mode: "manual", delay_minutes: 10 },
-    tablet: { policy_key: "tablet", mode: "manual", delay_minutes: 10 },
-    pass: { policy_key: "pass", mode: "manual", delay_minutes: 10 },
+    phone: { policy_key: "phone", mode: "manual", delay_minutes: 1440 },
+    tablet: { policy_key: "tablet", mode: "manual", delay_minutes: 1440 },
+    pass: { policy_key: "pass", mode: "manual", delay_minutes: 1440 },
   });
   const [isSavingPolicy, setIsSavingPolicy] = useState<Record<PolicyKey, boolean>>({
     phone: false,
@@ -870,11 +870,10 @@ export default function AdminPage() {
                 <p className="text-sm font-semibold text-text-strong">{policyLabel(key)}</p>
                 <div className="mt-3 space-y-2">
                   <select className="school-input h-12 py-3 text-sm leading-5" value={policies[key].mode} onChange={(event) => setPolicies((prev) => ({ ...prev, [key]: { ...prev[key], mode: event.target.value as PolicyMode } }))}>
-                    <option value="manual">수동 승인</option>
                     <option value="immediate">즉시 승인</option>
-                    <option value="delayed">n분 후 자동승인</option>
+                    <option value="delayed">하루 뒤 승인</option>
+                    <option value="manual">수동 승인</option>
                   </select>
-                  <input type="number" min={0} max={1440} className="school-input h-11 py-2 text-base leading-6" disabled={policies[key].mode !== "delayed"} value={policies[key].delay_minutes} onChange={(event) => setPolicies((prev) => ({ ...prev, [key]: { ...prev[key], delay_minutes: Number(event.target.value || 0) } }))} />
                   <button type="button" onClick={() => savePolicy(key)} disabled={isSavingPolicy[key]} className="school-button w-full py-2 text-sm font-semibold disabled:opacity-70">{isSavingPolicy[key] ? "저장 중..." : "정책 저장"}</button>
                 </div>
               </article>

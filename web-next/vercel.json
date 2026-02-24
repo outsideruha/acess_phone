@@ -2,8 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/run-auto-approval",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
-
